@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>AiDog · WAVEGO 控制台</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="paw">🐕</span>
+        <div>
+          <h1>AiDog</h1>
+          <p>WAVEGO 网页控制 · 树莓派上位机</p>
+        </div>
+      </div>
+      <div class="status-card" id="statusCard">
+        <div class="dot" id="linkDot"></div>
+        <div class="meta">
+          <strong id="linkText">连接中…</strong>
+          <span id="sysText">等待树莓派状态</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="panel camera">
+        <div class="panel-title">实时画面</div>
+        <div class="video-wrap">
+          <img id="video" alt="摄像头画面" src="/video_feed" onerror="this.style.display='none'; document.getElementById('videoFallback').hidden=false;">
+          <div id="videoFallback" class="fallback" hidden>
+            <div class="dog-art">▲ ▲</div>
+            <p>摄像头未接入时仍可控制行走</p>
+            <p class="hint">官方说明：树莓派摄像头页面为 <code>:5000</code></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel move">
+        <div class="panel-title">行走控制 <small>按住移动，松开停止 · WASD / 方向键</small></div>
+        <div class="dpad">
+          <button class="ghost" disabled></button>
+          <button class="hold" data-hold="forward" data-release="stop">前进</button>
+          <button class="ghost" disabled></button>
+          <button class="hold" data-hold="left" data-release="stop">左转</button>
+          <button class="stop" data-cmd="stop">停止</button>
+          <button class="hold" data-hold="right" data-release="stop">右转</button>
+          <button class="ghost" disabled></button>
+          <button class="hold" data-hold="backward" data-release="stop">后退</button>
+          <button class="ghost" disabled></button>
+        </div>
+        <div class="run-row">
+          <button class="primary" id="walkBtn">跑起来 2 秒</button>
+          <label>时长
+            <input id="walkSec" type="number" min="0.5" max="8" step="0.5" value="2">
+            秒
+          </label>
+        </div>
+      </section>
+
+      <section class="panel pose">
+        <div class="panel-title">姿态 / 视角</div>
+        <div class="btn-grid">
+          <button class="hold" data-hold="look_up" data-release="look_stop_ud">抬头</button>
+          <button class="hold" data-hold="look_down" data-release="look_stop_ud">低头</button>
+          <button class="hold" data-hold="look_left" data-release="look_stop_lr">左看</button>
+          <button class="hold" data-hold="look_right" data-release="look_stop_lr">右看</button>
+        </div>
+      </section>
+
+      <section class="panel actions">
+        <div class="panel-title">动作</div>
+        <div class="btn-grid">
+          <button data-cmd="steady">自平衡</button>
+          <button data-cmd="stay_low">趴下</button>
+          <button data-cmd="handshake">握手</button>
+          <button data-cmd="jump">跳跃</button>
+          <button data-cmd="action_a">动作 A</button>
+          <button data-cmd="action_b">动作 B</button>
+          <button data-cmd="action_c">动作 C</button>
+          <button data-cmd="init_pos">初始位</button>
+          <button data-cmd="middle_pos">中间位</button>
+        </div>
+      </section>
+
+      <section class="panel extras">
+        <div class="panel-title">灯光 / 蜂鸣器</div>
+        <div class="lights" id="lights">
+          <button data-light="off">关</button>
+          <button data-light="blue">蓝</button>
+          <button data-light="red">红</button>
+          <button data-light="green">绿</button>
+          <button data-light="yellow">黄</button>
+          <button data-light="cyan">青</button>
+          <button data-light="magenta">品红</button>
+          <button data-light="cyber">赛博</button>
+        </div>
+        <div class="run-row">
+          <button id="buzzOn">蜂鸣开</button>
+          <button id="buzzOff">蜂鸣关</button>
+        </div>
+        <pre class="log" id="log">等待指令…</pre>
+      </section>
+    </main>
+  </div>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
