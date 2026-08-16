@@ -3,25 +3,48 @@
 # 用法: AIDOG_PASSWORD=raspberry ./scripts/deploy.sh [host]
 set -euo pipefail
 
-HOST="${1:-${AIDOG_HOST:-192.168.10.121}}"
+HOST="${1:-${AIDOG_HOST:-${WAVEGO_SSH_HOST:-192.168.10.121}}}"
 USER_NAME="${AIDOG_USER:-pi}"
-PASSWORD="${AIDOG_PASSWORD:-raspberry}"
+PASSWORD="${AIDOG_PASSWORD:-${PI_PASSWORD:-raspberry}}"
+PORT="${AIDOG_SSH_PORT:-${WAVEGO_SSH_PORT:-22}}"
 DEST="${AIDOG_DEST:-/home/pi/aidog}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
+echo "==> 检查 $HOST:$PORT 是否返回 SSH 横幅"
+if ! python3 - "$HOST" "$PORT" <<'PY'
+import socket, sys
+host, port = sys.argv[1], int(sys.argv[2])
+s = socket.socket()
+s.settimeout(6)
+s.connect((host, port))
+try:
+    banner = s.recv(80)
+except Exception:
+    banner = b""
+s.close()
+if not banner.startswith(b"SSH-"):
+    print("未收到 SSH-2.0 横幅，当前地址从本机不可达（得到的是空连接）。")
+    sys.exit(2)
+print(banner.decode("utf-8", "replace").strip())
+PY
+then
+  echo "请改用公网/Tailscale 地址，例如: WAVEGO_SSH_HOST=100.x.x.x $0"
+  exit 2
+fi
+
 ssh_cmd() {
   if command -v sshpass >/dev/null 2>&1; then
-    sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 "$USER_NAME@$HOST" "$@"
+    sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 -p "$PORT" "$USER_NAME@$HOST" "$@"
   else
-    ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 "$USER_NAME@$HOST" "$@"
+    ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 -p "$PORT" "$USER_NAME@$HOST" "$@"
   fi
 }
 
 scp_cmd() {
   if command -v sshpass >/dev/null 2>&1; then
-    sshpass -p "$PASSWORD" scp -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 -r "$@"
+    sshpass -p "$PASSWORD" scp -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 -P "$PORT" -r "$@"
   else
-    scp -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 -r "$@"
+    scp -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 -P "$PORT" -r "$@"
   fi
 }
 

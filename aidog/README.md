@@ -8,8 +8,15 @@
 
 默认账号：`pi`（Wiki FAQ：密码一般为 `raspberry`）。
 
+**推荐：直接在树莓派上执行**
+
 ```bash
-# 在能访问机器狗局域网的电脑上执行
+curl -fsSL https://raw.githubusercontent.com/huiliangl/huiliangl/cursor/aidog-wavego-web-e507/aidog/scripts/install_on_pi.sh | bash
+```
+
+或从能访问机器狗局域网的电脑部署：
+
+```bash
 cd aidog
 AIDOG_PASSWORD=raspberry ./scripts/deploy.sh 192.168.10.121
 ```
