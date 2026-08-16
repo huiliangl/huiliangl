@@ -1,12 +1,38 @@
 #!/usr/bin/env bash
 # 在 WAVEGO 树莓派本机执行（用户 pi）：安装依赖、部署 aidog、启动网页控制。
+# 默认用 zip + HTTP/1.1，避开国内访问 GitHub 时常见的 HTTP/2 断流。
 set -euo pipefail
 
 DEST="${AIDOG_DEST:-$HOME/aidog}"
 PORT="${AIDOG_PORT:-5000}"
 BRANCH="${AIDOG_BRANCH:-cursor/aidog-wavego-web-e507}"
-REPO_URL="${AIDOG_REPO:-https://github.com/huiliangl/huiliangl.git}"
-ZIP_URL="https://codeload.github.com/huiliangl/huiliangl/zip/refs/heads/${BRANCH}"
+PIP_MIRROR="${PIP_MIRROR:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+
+ZIP_URLS=(
+  "https://codeload.github.com/huiliangl/huiliangl/zip/refs/heads/${BRANCH}"
+  "https://ghfast.top/https://github.com/huiliangl/huiliangl/archive/refs/heads/${BRANCH}.zip"
+  "https://ghproxy.net/https://github.com/huiliangl/huiliangl/archive/refs/heads/${BRANCH}.zip"
+  "https://github.com/huiliangl/huiliangl/archive/refs/heads/${BRANCH}.zip"
+)
+
+download_zip() {
+  local out="$1"
+  local url
+  for url in "${ZIP_URLS[@]}"; do
+    echo "尝试下载: $url"
+    if command -v curl >/dev/null 2>&1; then
+      if curl --http1.1 -fL --retry 3 --retry-delay 2 --connect-timeout 20 -o "$out" "$url"; then
+        return 0
+      fi
+    elif command -v wget >/dev/null 2>&1; then
+      if wget --timeout=20 -O "$out" "$url"; then
+        return 0
+      fi
+    fi
+    echo "该地址失败，换下一个..."
+  done
+  return 1
+}
 
 fetch_project() {
   mkdir -p "$DEST"
@@ -14,37 +40,35 @@ fetch_project() {
     echo "已存在 $DEST，跳过下载"
     return
   fi
-  if command -v git >/dev/null 2>&1; then
-    TMP="$(mktemp -d)"
-    git clone --depth 1 --branch "$BRANCH" "$REPO_URL" "$TMP/repo"
-    cp -a "$TMP/repo/aidog/." "$DEST/"
-    rm -rf "$TMP"
-    return
-  fi
   TMP="$(mktemp -d)"
-  if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "$ZIP_URL" -o "$TMP/repo.zip"
-  else
-    wget -q "$ZIP_URL" -O "$TMP/repo.zip"
+  if ! download_zip "$TMP/repo.zip"; then
+    echo "所有下载地址都失败。请检查树莓派能否访问 GitHub。"
+    exit 1
   fi
-  unzip -q "$TMP/repo.zip" -d "$TMP"
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$TMP/repo.zip" -d "$TMP"
+  else
+    python3 - "$TMP/repo.zip" "$TMP" <<'PY'
+import sys, zipfile
+zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
+PY
+  fi
   cp -a "$TMP"/*/aidog/. "$DEST/"
   rm -rf "$TMP"
 }
 
 echo "==> 安装 aidog 到 $DEST"
-if [ -d "$DEST/.git" ]; then
-  git -C "$DEST" fetch origin "$BRANCH"
-  git -C "$DEST" checkout "$BRANCH"
-  git -C "$DEST" pull --ff-only origin "$BRANCH" || true
-elif [ -d "$HOME/huiliangl/aidog" ]; then
+git config --global http.version HTTP/1.1 >/dev/null 2>&1 || true
+if [ -d "$HOME/huiliangl/aidog" ] && [ ! -f "$DEST/app.py" ]; then
   DEST="$HOME/huiliangl/aidog"
 else
   fetch_project
 fi
 
 cd "$DEST"
-python3 -m pip install --user -r requirements.txt
+if ! python3 -m pip install --user -i "$PIP_MIRROR" -r requirements.txt; then
+  python3 -m pip install --user -r requirements.txt
+fi
 chmod +x scripts/run.sh robot.py app.py 2>/dev/null || true
 
 pkill -f webServer.py || true

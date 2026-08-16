@@ -11,7 +11,19 @@
 **推荐：直接在树莓派上执行**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/huiliangl/huiliangl/cursor/aidog-wavego-web-e507/aidog/scripts/install_on_pi.sh | bash
+# 若 GitHub HTTP/2 报错，用下面这组（zip + HTTP/1.1 + 镜像）
+git config --global http.version HTTP/1.1
+mkdir -p ~/aidog /tmp/aidog-dl && cd /tmp/aidog-dl
+curl --http1.1 -fL --retry 3 -o aidog.zip \
+  https://ghfast.top/https://github.com/huiliangl/huiliangl/archive/refs/heads/cursor/aidog-wavego-web-e507.zip \
+  || curl --http1.1 -fL --retry 3 -o aidog.zip \
+  https://codeload.github.com/huiliangl/huiliangl/zip/refs/heads/cursor/aidog-wavego-web-e507
+python3 -c "import zipfile; zipfile.ZipFile('aidog.zip').extractall('.')"
+cp -a */aidog/. ~/aidog/
+cd ~/aidog
+python3 -m pip install --user -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
+pkill -f webServer.py || true
+python3 app.py --host 0.0.0.0 --port 5000
 ```
 
 或从能访问机器狗局域网的电脑部署：
